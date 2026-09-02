@@ -18,6 +18,26 @@ internal static class NCardPlayQueueOnActionEnqueuedFailSafePatch
 {
     private static ulong _lastLogAtMs;
 
+    /// <summary>
+    /// Diagnostic for the "Broken Card" mini-cards in the play queue: when a queued play's
+    /// NetCombatCard cannot be resolved, the game falls back to the base model id and then
+    /// to DeprecatedCard. Log the identifiers so the failure can be pinned from a play log.
+    /// </summary>
+    [HarmonyPrefix]
+    private static void Prefix(GameAction action)
+    {
+        if (!LocalSelfCoopContext.IsEnabled || action is not PlayCardAction playCardAction)
+        {
+            return;
+        }
+
+        if (playCardAction.NetCombatCard.ToCardModelOrNull() == null)
+        {
+            LocalMultiControlLogger.Warn(
+                $"Play-queue card unresolved: combatCardIndex={playCardAction.NetCombatCard.CombatCardIndex}, modelId={playCardAction.CardModelId}, owner={playCardAction.OwnerId} — UI will fall back to the base card or show Broken Card.");
+        }
+    }
+
     [HarmonyFinalizer]
     private static Exception? Finalizer(Exception? __exception, GameAction action)
     {

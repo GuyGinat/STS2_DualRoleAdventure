@@ -13,6 +13,7 @@ internal static class NCombatRoomGhostHandsPatch
     private static void Postfix(NCombatRoom __instance)
     {
         LocalGhostHandsRuntime.OnCombatRoomReady(__instance);
+        LocalPartyStatusRuntime.OnCombatRoomReady(__instance);
     }
 }
 

@@ -53,7 +53,9 @@ internal static class LocalMultiplayerPlayerStateSwitchUi
             return;
         }
 
-        bool shouldShow = LocalSelfCoopContext.IsEnabled && RunManager.Instance.IsInProgress;
+        bool shouldShow = LocalSelfCoopContext.IsEnabled
+                          && RunManager.Instance.IsInProgress
+                          && LocalModSettings.GetBool("showSwitchArrows", defaultValue: false);
         button.Visible = shouldShow;
         if (!shouldShow)
         {

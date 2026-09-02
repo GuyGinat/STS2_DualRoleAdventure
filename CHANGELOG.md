@@ -4,6 +4,17 @@ Notable versions and key changes of `LocalMultiControl` / `DualRoleAdventure`. E
 
 ## [Unreleased]
 
+### Added
+- Always-visible HP/block bars for backgrounded characters in combat (previously their state display only appeared while hovered, so their block was usually invisible). Settings key `alwaysShowPartyStatus`, default on.
+- A soft golden ring under the currently controlled character marks who is active. Settings key `showActiveCharacterMarker`, default on. (The game's white hover rim lives in the Spine scene shader and isn't reachable from C#, so the ring is the equivalent.)
+
+### Changed
+- The character-switch arrows (next to the End Turn button and on the teammate panels) are now hidden by default — Tab/Shift+Tab and right-clicking a teammate panel still switch. Settings key `showSwitchArrows`, default off, brings them back.
+
+### Fixed
+- Ghost hands no longer renders "Broken Card" placeholders (`DeprecatedCard`) from a backgrounded character's hand; when placeholders are present, a diagnostic is logged (they indicate the hand itself holds unresolved cards — root cause still under investigation, plus a play-queue diagnostic that logs the exact unresolved combat-card index).
+- Ghost hands card nodes now clear their model before returning to the game's node pool, preventing stale visuals on recycled cards and a model-subscription leak.
+
 ## [v1.33] - 2026-09-01
 
 ### Added

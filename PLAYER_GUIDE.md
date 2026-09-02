@@ -47,6 +47,12 @@ Shows your backgrounded characters' hands behind and above your active hand, so 
 - Settings persist to `%APPDATA%\SlayTheSpire2\dual_role_adventure_settings.json`; edit `ghostHandsScale` (default `0.5`) there to resize the cards.
 - The overlay position is clamped to the visible screen, so it can't get lost off-screen.
 
+## Party status & active-character marker
+
+- Backgrounded characters' HP/block bars stay visible in combat (`"alwaysShowPartyStatus": false` to disable).
+- A soft golden ring under a character marks who you're currently controlling (`"showActiveCharacterMarker": false` to disable).
+- The character-switch arrows are hidden by default; Tab/Shift+Tab and right-clicking a teammate panel still switch. Restore the arrows with `"showSwitchArrows": true`.
+
 ## Optional: extra cross-character card rewards
 
 Add `"extraCrossCharacterCardReward": true` to the settings file above and each character's post-combat rewards will include one extra pick-1-of-3 card group drawn from your **other** characters' card pools (off by default).

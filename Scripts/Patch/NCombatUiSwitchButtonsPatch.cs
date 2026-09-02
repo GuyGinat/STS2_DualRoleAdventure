@@ -161,10 +161,13 @@ internal static class LocalCombatSwitchButtons
 
         int runPlayerCount = RunManager.Instance.DebugOnlyGetState()?.Players.Count ?? 0;
         bool hasMultiplePlayers = LocalMultiControlRuntime.SessionState.OrderedPlayerIds.Count > 1 || runPlayerCount > 1;
+        // Hidden by default since the active-character ring marker landed; Tab/Shift+Tab
+        // still switches. Set "showSwitchArrows": true in the settings file to bring them back.
         bool shouldShow = LocalSelfCoopContext.IsEnabled
                           && RunManager.Instance.IsInProgress
                           && CombatManager.Instance.IsInProgress
-                          && hasMultiplePlayers;
+                          && hasMultiplePlayers
+                          && LocalModSettings.GetBool("showSwitchArrows", defaultValue: false);
 
         container.Visible = shouldShow;
         if (!shouldShow)

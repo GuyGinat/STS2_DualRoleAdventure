@@ -6,6 +6,7 @@ using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Nodes.Cards;
@@ -404,12 +405,36 @@ internal sealed partial class LocalGhostHandsOverlay : Control
     {
         try
         {
-            return PileType.Hand.GetPile(player).Cards.ToList();
+            List<CardModel> cards = PileType.Hand.GetPile(player).Cards.ToList();
+            // DeprecatedCard is the game's "Broken Card" placeholder for unresolved card
+            // references; mirroring it is pure noise, so hide it and log for diagnosis.
+            int brokenCount = cards.RemoveAll((card) => card is DeprecatedCard);
+            if (brokenCount > 0)
+            {
+                LogBrokenCardsOnce(player.NetId, brokenCount);
+            }
+
+            return cards;
         }
         catch (Exception)
         {
             return new List<CardModel>();
         }
+    }
+
+    private static ulong _lastBrokenLogMs;
+
+    private static void LogBrokenCardsOnce(ulong playerId, int count)
+    {
+        ulong now = Time.GetTicksMsec();
+        if (now - _lastBrokenLogMs < 5000)
+        {
+            return;
+        }
+
+        _lastBrokenLogMs = now;
+        LocalMultiControlLogger.Warn(
+            $"Ghost hands: player {playerId}'s hand pile contains {count} DeprecatedCard placeholder(s) — hidden from the overlay. This means the hand itself holds unresolved cards; please report with the log.");
     }
 
     private GhostRow CreateRow(Player player, RunState runState)
@@ -517,6 +542,10 @@ internal sealed partial class LocalGhostHandsOverlay : Control
             }
 
             cardNode.GetParent()?.RemoveChild(cardNode);
+            // Clear the model before pooling: NCard.Model skips Reload() when the same
+            // model is re-assigned, so a recycled node could otherwise keep stale visuals,
+            // and the subscription to the old model would leak.
+            cardNode.Model = null;
             NodePool.Free(cardNode);
         }
         catch (Exception exception)
