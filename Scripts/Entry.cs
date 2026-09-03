@@ -7,7 +7,7 @@ namespace LocalMultiControl.Scripts;
 [ModInitializer(nameof(Init))]
 public partial class Entry
 {
-    private const string BuildMarker = "Revival v1.33 loaded (game v0.111.0, marker=2026-09-01-r1)";
+    private const string BuildMarker = "Revival v1.33+dev loaded (game v0.111.0, marker=2026-09-03-dev)";
 
     private static Harmony? _harmony;
 
