@@ -1,9 +1,11 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Context;
+using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Entities.UI;
 using MegaCrit.Sts2.Core.Nodes.Combat;
@@ -18,7 +20,7 @@ namespace LocalMultiControl.Scripts.Runtime;
 /// 1. Backgrounded characters count as "remote players", whose HP/block state display only
 ///    animates in while hovered (NCreature.OnFocus/OnUnfocus) — so their defence was usually
 ///    invisible. When enabled (settings key "alwaysShowPartyStatus", default on), every local
-///    character's state display is kept visible.
+///    character's state display is kept visible, including their pets (each Necrobinder's Osty).
 ///
 /// 2. A soft low-alpha ring under the currently controlled character (settings key
 ///    "showActiveCharacterMarker", default on) marks who is active, replacing the switch
@@ -32,6 +34,7 @@ internal sealed partial class LocalPartyStatusNode : Node2D
     private const float MarkerSquashY = 0.30f;
 
     private static readonly Color MarkerColor = new(1f, 0.84f, 0.42f);
+    private static readonly FieldInfo? StateDisplayField = AccessTools.Field(typeof(NCreature), "_stateDisplay");
 
     private double _sinceRefresh = RefreshIntervalSec;
     private Vector2 _markerPosition;
@@ -86,23 +89,39 @@ internal sealed partial class LocalPartyStatusNode : Node2D
                 continue;
             }
 
-            NCreature? creatureNode = NCombatRoom.Instance?.GetCreatureNode(player.Creature);
-            if (creatureNode == null)
-            {
-                continue;
-            }
+            ShowStateDisplay(player.Creature);
 
-            if (AccessTools.Field(typeof(NCreature), "_stateDisplay")?.GetValue(creatureNode)
-                    is not NCreatureStateDisplay stateDisplay)
+            // Pets (e.g. each Necrobinder's Osty) count as "remote pets" too — hover-only HP.
+            if (player.PlayerCombatState?.Pets is { } pets)
             {
-                continue;
+                foreach (Creature pet in pets)
+                {
+                    if (pet.IsAlive)
+                    {
+                        ShowStateDisplay(pet);
+                    }
+                }
             }
+        }
+    }
 
-            if (!stateDisplay.Visible)
-            {
-                stateDisplay.ZIndex = 1;
-                stateDisplay.AnimateIn(HealthBarAnimMode.FromHidden);
-            }
+    private static void ShowStateDisplay(Creature creature)
+    {
+        NCreature? creatureNode = NCombatRoom.Instance?.GetCreatureNode(creature);
+        if (creatureNode == null)
+        {
+            return;
+        }
+
+        if (StateDisplayField?.GetValue(creatureNode) is not NCreatureStateDisplay stateDisplay)
+        {
+            return;
+        }
+
+        if (!stateDisplay.Visible)
+        {
+            stateDisplay.ZIndex = 1;
+            stateDisplay.AnimateIn(HealthBarAnimMode.FromHidden);
         }
     }
 
