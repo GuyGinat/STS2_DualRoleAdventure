@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Godot;
 using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Cards;
@@ -485,7 +486,7 @@ internal sealed partial class LocalGhostHandsOverlay : Control
                 continue;
             }
 
-            DisableInteractionRecursively(cardNode);
+            OriginalInteraction.AddOrUpdate(cardNode, DisableInteractionRecursively(cardNode, new List<(Control, MouseFilterEnum, FocusModeEnum)>()));
             cardNode.Scale = new Vector2(LocalGhostHandsRuntime.GhostScale, LocalGhostHandsRuntime.GhostScale);
             row.Container.AddChild(cardNode);
             row.CardNodes.Add(cardNode);
@@ -532,6 +533,8 @@ internal sealed partial class LocalGhostHandsOverlay : Control
         _rows.Clear();
     }
 
+    private static readonly ConditionalWeakTable<NCard, List<(Control, MouseFilterEnum, FocusModeEnum)>> OriginalInteraction = new();
+
     private static void ReleaseCardNode(NCard cardNode)
     {
         try
@@ -542,6 +545,22 @@ internal sealed partial class LocalGhostHandsOverlay : Control
             }
 
             cardNode.GetParent()?.RemoveChild(cardNode);
+            // Restore input handling before pooling: NCard.OnReturnedFromPool doesn't reset
+            // MouseFilter/FocusMode, so a recycled ghost node would reach the real hand unclickable.
+            if (OriginalInteraction.TryGetValue(cardNode, out List<(Control, MouseFilterEnum, FocusModeEnum)>? original))
+            {
+                foreach ((Control control, MouseFilterEnum mouseFilter, FocusModeEnum focusMode) in original)
+                {
+                    if (GodotObject.IsInstanceValid(control))
+                    {
+                        control.MouseFilter = mouseFilter;
+                        control.FocusMode = focusMode;
+                    }
+                }
+
+                OriginalInteraction.Remove(cardNode);
+            }
+
             // Clear the model before pooling: NCard.Model skips Reload() when the same
             // model is re-assigned, so a recycled node could otherwise keep stale visuals,
             // and the subscription to the old model would leak.
@@ -562,16 +581,21 @@ internal sealed partial class LocalGhostHandsOverlay : Control
         }
     }
 
-    private static void DisableInteractionRecursively(Control control)
+    private static List<(Control, MouseFilterEnum, FocusModeEnum)> DisableInteractionRecursively(
+        Control control,
+        List<(Control, MouseFilterEnum, FocusModeEnum)> original)
     {
+        original.Add((control, control.MouseFilter, control.FocusMode));
         control.MouseFilter = MouseFilterEnum.Ignore;
         control.FocusMode = FocusModeEnum.None;
         foreach (Node child in control.GetChildren())
         {
             if (child is Control childControl)
             {
-                DisableInteractionRecursively(childControl);
+                DisableInteractionRecursively(childControl, original);
             }
         }
+
+        return original;
     }
 }

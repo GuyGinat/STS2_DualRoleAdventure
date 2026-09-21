@@ -122,7 +122,7 @@ internal static class CombatRoomOfferRewardsPatch
             // so the loader's Transition.FadeIn never ran — a black screen over a live rewards screen.
             NRewardsScreen rewardScreen = NRewardsScreen.ShowScreen(displaySet, isTerminal: true, displayPlayer.RunState);
             exitDeferred = true;
-            TaskHelper.RunSafely(WaitForRewardsScreen(rewardScreen));
+            _ = TaskHelper.RunSafely(WaitForRewardsScreen(rewardScreen));
         }
         finally
         {

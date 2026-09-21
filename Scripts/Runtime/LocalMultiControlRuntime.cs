@@ -450,6 +450,9 @@ internal static class LocalMultiControlRuntime
             {
                 LocalSelfCoopContext.NetService?.SetCurrentSenderId(previousNetId.Value);
                 SyncRunSynchronizerLocalPlayerId(previousNetId.Value);
+                Session.TrySetCurrentPlayer(previousNetId.Value);
+                // The pile buttons / end-turn binding may already point at the target; re-bind them.
+                RefreshCombatUiForControlledPlayer(previousNetId.Value);
             }
 
             return;
@@ -764,6 +767,16 @@ internal static class LocalMultiControlRuntime
             return false;
         }
 
+        if (AreCardsInFlight(combatUi, out string inFlightReason))
+        {
+            // Risk: the hand rebuild creates fresh card nodes for every card still in the Hand pile. A played
+            // card stays in the Hand pile until its action executes, so switching now would give it a second
+            // node — the source of "cards disappear after switching" (duplicate/stale holders, pooled nodes
+            // still owned by fade-out tweens).
+            LocalMultiControlLogger.Info($"Switch ignored ({source}): cards still resolving ({inFlightReason}).");
+            return false;
+        }
+
         ActionSynchronizerCombatState combatSyncState = RunManager.Instance.ActionQueueSynchronizer.CombatState;
         if (combatSyncState != ActionSynchronizerCombatState.PlayPhase)
         {
@@ -1019,6 +1032,59 @@ internal static class LocalMultiControlRuntime
         _pendingWakuuAutoSwitchSource = null;
     }
 
+    private static readonly FieldInfo? HoldersAwaitingQueueField = AccessTools.Field(typeof(NPlayerHand), "_holdersAwaitingQueue");
+    private static readonly FieldInfo? PlayQueueItemsField = AccessTools.Field(typeof(NCardPlayQueue), "_playQueue");
+    private const long CardsInFlightFailSafeMs = 4000L;
+    private static long _cardsInFlightSinceMs = -1L;
+
+    /// <summary>
+    /// True while a played card has not finished resolving: released but not yet queued, waiting in the
+    /// play queue, or on screen in the play container. Fail-safe: if the same condition persists for
+    /// several seconds (e.g. a leaked node), switching is allowed again so the player never gets stuck.
+    /// </summary>
+    private static bool AreCardsInFlight(NCombatUi combatUi, out string reason)
+    {
+        reason = string.Empty;
+        if (HoldersAwaitingQueueField?.GetValue(combatUi.Hand) is System.Collections.IEnumerable awaiting && HasAny(awaiting))
+        {
+            reason = "awaiting queue";
+        }
+        else if (PlayQueueItemsField?.GetValue(combatUi.PlayQueue) is System.Collections.IEnumerable queued && HasAny(queued))
+        {
+            reason = "play queue";
+        }
+        else if (combatUi.PlayContainer.GetChildren().Any((child) => child is NCard card && GodotObject.IsInstanceValid(card)))
+        {
+            reason = "play container";
+        }
+
+        if (reason.Length == 0)
+        {
+            _cardsInFlightSinceMs = -1L;
+            return false;
+        }
+
+        long nowMs = (long)Time.GetTicksMsec();
+        if (_cardsInFlightSinceMs < 0)
+        {
+            _cardsInFlightSinceMs = nowMs;
+        }
+        else if (nowMs - _cardsInFlightSinceMs > CardsInFlightFailSafeMs)
+        {
+            LocalMultiControlLogger.Warn($"Cards-in-flight guard held over {CardsInFlightFailSafeMs}ms ({reason}); allowing the switch.");
+            _cardsInFlightSinceMs = -1L;
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool HasAny(System.Collections.IEnumerable items)
+    {
+        System.Collections.IEnumerator enumerator = items.GetEnumerator();
+        return enumerator.MoveNext();
+    }
+
     private static CombatState? TryGetCombatState(NCombatUi combatUi)
     {
         return AccessTools.Field(typeof(NEndTurnButton), "_combatState")?.GetValue(combatUi.EndTurnButton) as CombatState;
@@ -1066,6 +1132,39 @@ internal static class LocalMultiControlRuntime
             combatUi.DiscardPile.Initialize(player);
             combatUi.ExhaustPile.Initialize(player);
 
+            // Create the new character's card nodes BEFORE touching the current hand, so a failure here
+            // leaves the old hand intact. Cards that already have a live node (in the play queue or the
+            // play container — still in the Hand pile until their action executes) are skipped: a second
+            // node for the same CardModel confuses every by-model lookup (GetCardHolder, FindOnTable).
+            List<NCard> newCardNodes = new();
+            int skippedInFlight = 0;
+            try
+            {
+                foreach (CardModel card in handPile.Cards)
+                {
+                    if (combatUi.PlayQueue.GetCardNode(card) != null || combatUi.GetCardFromPlayContainer(card) != null)
+                    {
+                        skippedInFlight++;
+                        continue;
+                    }
+
+                    NCard? cardNode = NCard.Create(card);
+                    if (cardNode != null)
+                    {
+                        newCardNodes.Add(cardNode);
+                    }
+                }
+            }
+            catch
+            {
+                foreach (NCard cardNode in newCardNodes)
+                {
+                    cardNode.QueueFreeSafely();
+                }
+
+                throw;
+            }
+
             hand.CancelAllCardPlay();
             foreach (Node child in hand.CardHolderContainer.GetChildren().ToList())
             {
@@ -1074,6 +1173,12 @@ internal static class LocalMultiControlRuntime
                     continue;
                 }
 
+                // RemoveCardHolder only detaches the NCard (holder.Clear) and frees the holder — the card
+                // node itself was never returned to the NodePool, leaking a hand's worth per switch.
+                NCard? oldCardNode = holder.CardNode;
+                bool ownedByHolder = oldCardNode != null
+                                     && GodotObject.IsInstanceValid(oldCardNode)
+                                     && oldCardNode.GetParent() == holder;
                 try
                 {
                     hand.RemoveCardHolder(holder);
@@ -1085,15 +1190,21 @@ internal static class LocalMultiControlRuntime
                     holder.GetParent()?.RemoveChild(holder);
                     holder.QueueFreeSafely();
                 }
+
+                if (ownedByHolder)
+                {
+                    oldCardNode!.QueueFreeSafely();
+                }
             }
 
-            foreach (CardModel card in handPile.Cards)
+            foreach (NCard cardNode in newCardNodes)
             {
-                NCard? cardNode = NCard.Create(card);
-                if (cardNode != null)
-                {
-                    hand.Add(cardNode);
-                }
+                hand.Add(cardNode);
+            }
+
+            if (skippedInFlight > 0)
+            {
+                LocalMultiControlLogger.Info($"Hand rebuild skipped {skippedInFlight} card(s) still resolving (already have a node).");
             }
 
             hand.ForceRefreshCardIndices();
