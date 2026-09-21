@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using HarmonyLib;
 using LocalMultiControl.Scripts.Models.Relics;
 using LocalMultiControl.Scripts.Patch;
+using LocalMultiControl.Scripts.Rewards;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Cards;
@@ -103,6 +104,7 @@ internal static class LocalMultiControlRuntime
         _watchdogScheduleLastRound = -1;
         _watchdogScheduleLastSource = "run-cleanup";
         LocalMerchantInventoryRuntime.Clear();
+        CombatRewardMergeContext.Reset();
         LocalWakuuRelicRuntime.ProbeAndRecoverSelectorStack("run-cleanup", allowRecover: true);
         LocalSelfCoopContext.Disable("RunManager.CleanUp");
         LocalMultiControlLogger.Info("RunManager.CleanUp 后已完成本地多控会话清理。");

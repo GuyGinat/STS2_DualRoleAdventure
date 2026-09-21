@@ -148,6 +148,7 @@ internal static class NPauseMenuRestartRoomPatch
         {
             _isRestarting = false;
             LocalMultiControlLogger.Error($"ESC 重启房间失败: {exception}");
+            await LocalQuickRestartLoader.RecoverFromFailedLoadAsync(lobby: null, exception);
         }
         finally
         {

@@ -18,6 +18,8 @@ internal static class LocalQuickRestartLoader
 {
     public static async Task<bool> TryLoadDirectlyAsync()
     {
+        bool fadedOut = false;
+        LoadRunLobby? lobby = null;
         try
         {
             if (!LocalSelfCoopSaveTag.TryReadCurrentProfile(out List<ulong> playerIds) || playerIds.Count < 2)
@@ -47,13 +49,14 @@ internal static class LocalQuickRestartLoader
             LocalLoopbackHostGameService netService = new LocalLoopbackHostGameService(primaryPlayerId);
             LocalSelfCoopContext.Enable(netService);
 
-            LoadRunLobby lobby = new LoadRunLobby(netService, NoopLoadRunLobbyListener.Instance, saveData);
+            lobby = new LoadRunLobby(netService, NoopLoadRunLobbyListener.Instance, saveData);
             lobby.AddLocalHostPlayer();
 
             NGame game = NGame.Instance ?? throw new InvalidOperationException("NGame.Instance is null.");
             game.RemoteCursorContainer.Initialize(lobby.InputSynchronizer, lobby.PlayerIds);
             game.ReactionContainer.InitializeNetworking(netService);
 
+            fadedOut = true;
             SerializablePlayer localPlayer = saveData.Players.First((player) => player.NetId == primaryPlayerId);
             if (localPlayer.CharacterId != null)
             {
@@ -77,7 +80,51 @@ internal static class LocalQuickRestartLoader
         catch (Exception exception)
         {
             LocalMultiControlLogger.Error($"ESC 快速重启直接读档失败: {exception}");
+            if (fadedOut)
+            {
+                // Mirror vanilla NMultiplayerLoadGameScreen.StartRun: never leave the player on a black
+                // transition — clean up the lobby, return to the menu with an error popup, and fade back in.
+                await RecoverFromFailedLoadAsync(lobby, exception);
+            }
+
             return false;
+        }
+    }
+
+    public static async Task RecoverFromFailedLoadAsync(LoadRunLobby? lobby, Exception exception)
+    {
+        try
+        {
+            lobby?.CleanUp(disconnectSession: true);
+        }
+        catch (Exception cleanupException)
+        {
+            LocalMultiControlLogger.Warn($"Quick restart recovery: lobby cleanup failed: {cleanupException.Message}");
+        }
+
+        NGame? game = NGame.Instance;
+        if (game == null)
+        {
+            return;
+        }
+
+        try
+        {
+            await game.ReturnToMainMenuWithInternalError(exception);
+        }
+        catch (Exception menuException)
+        {
+            LocalMultiControlLogger.Warn($"Quick restart recovery: return to menu failed: {menuException.Message}");
+        }
+
+        try
+        {
+            await game.Transition.FadeIn();
+            LocalMultiControlLogger.Info("Quick restart recovery: returned to the main menu after a failed load.");
+        }
+        catch (Exception fadeException)
+        {
+            LocalMultiControlLogger.Warn($"Quick restart recovery: fade-in failed: {fadeException.Message}");
         }
     }
 

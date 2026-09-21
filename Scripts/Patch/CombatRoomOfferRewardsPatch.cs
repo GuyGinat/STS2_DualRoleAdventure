@@ -7,6 +7,7 @@ using LocalMultiControl.Scripts.Rewards;
 using LocalMultiControl.Scripts.Runtime;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Nodes.Screens;
@@ -66,7 +67,9 @@ internal static class CombatRoomOfferRewardsPatch
         }
 
         // Suppress relic/potion/gold mirroring while each character receives their own independent rewards.
+        // The context stays entered until the rewards screen completes (see WaitForRewardsScreen).
         CombatRewardMergeContext.Enter();
+        bool exitDeferred = false;
         try
         {
             // Generate every player's set exactly once, through the same command vanilla uses.
@@ -113,12 +116,33 @@ internal static class CombatRoomOfferRewardsPatch
                 return;
             }
 
+            // Like vanilla (TaskHelper.RunSafely(reward.Offer())), do NOT await the player finishing the screen:
+            // this method runs inside NGame.LoadRun when a save is loaded on an already-won combat room
+            // (Restart Room / Continue on the rewards screen), and blocking here kept LoadRun from returning,
+            // so the loader's Transition.FadeIn never ran — a black screen over a live rewards screen.
             NRewardsScreen rewardScreen = NRewardsScreen.ShowScreen(displaySet, isTerminal: true, displayPlayer.RunState);
+            exitDeferred = true;
+            TaskHelper.RunSafely(WaitForRewardsScreen(rewardScreen));
+        }
+        finally
+        {
+            if (!exitDeferred)
+            {
+                CombatRewardMergeContext.Exit();
+            }
+        }
+    }
+
+    private static async Task WaitForRewardsScreen(NRewardsScreen rewardScreen)
+    {
+        int generation = CombatRewardMergeContext.Generation;
+        try
+        {
             await rewardScreen.ToSignal(rewardScreen, NRewardsScreen.SignalName.Completed);
         }
         finally
         {
-            CombatRewardMergeContext.Exit();
+            CombatRewardMergeContext.ExitIfGeneration(generation);
         }
     }
 

@@ -16,9 +16,13 @@ internal static class CombatRewardMergeContext
     }
 
     private static int _depth;
+    private static int _generation;
     private static readonly ConditionalWeakTable<AbstractRoom, MergeMarker> MergedRooms = new();
 
     internal static bool IsActive => _depth > 0;
+
+    /// <summary>Bumped by Reset(); lets a deferred Exit from a torn-down run be ignored.</summary>
+    internal static int Generation => _generation;
 
     internal static bool TryMarkRoomMerged(AbstractRoom room)
     {
@@ -44,6 +48,24 @@ internal static class CombatRewardMergeContext
         if (_depth > 0)
         {
             _depth--;
+        }
+    }
+
+    /// <summary>
+    /// Run teardown: a rewards screen freed without emitting Completed never runs its Exit(),
+    /// which would leave mirroring suppressed for the rest of the game session.
+    /// </summary>
+    internal static void Reset()
+    {
+        _depth = 0;
+        _generation++;
+    }
+
+    internal static void ExitIfGeneration(int generation)
+    {
+        if (generation == _generation)
+        {
+            Exit();
         }
     }
 }
