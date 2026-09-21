@@ -6,12 +6,16 @@ Notable versions and key changes of `LocalMultiControl` / `DualRoleAdventure`. E
 
 ### Added
 - Always-visible HP/block bars for backgrounded characters in combat (previously their state display only appeared while hovered, so their block was usually invisible). Settings key `alwaysShowPartyStatus`, default on.
+- Backgrounded characters' pets (each Necrobinder's Osty) keep their HP bars visible too, so every Osty's HP is readable without hovering (Workshop request, 2026-09-06). Same `alwaysShowPartyStatus` key.
 - A soft golden ring under the currently controlled character marks who is active. Settings key `showActiveCharacterMarker`, default on. (The game's white hover rim lives in the Spine scene shader and isn't reachable from C#, so the ring is the equivalent.)
 
 ### Changed
 - The character-switch arrows (next to the End Turn button and on the teammate panels) are now hidden by default — Tab/Shift+Tab and right-clicking a teammate panel still switch. Settings key `showSwitchArrows`, default off, brings them back.
 
 ### Fixed
+- Cards disappearing from the hand after switching characters in combat (Workshop report, 2026-09-06; present since the original author's hand rebuild, v1.33 included). The switch rebuilt the hand without returning the old card nodes to the game's node pool and created a second node for any card still resolving (a played card stays in the Hand pile until its action executes). The duplicates confused the game's by-card lookups, and pooled nodes still owned by fade-out animations were recycled into the hand and faded away. Opening a pile screen "fixed" it by flushing the pool. Now switching waits until played cards have finished resolving (a 4 s fail-safe stops it getting stuck), the rebuild never double-creates a card and recycles the old nodes, a card that finishes drawing after a switch can no longer land in the wrong character's hand, and a failed rebuild rolls back completely instead of leaving the pile buttons on the new character.
+- Black screen after Restart Room (or Save & Quit → Continue) on the post-combat rewards or card-reward screen (Workshop report, 2026-09-03; regression in v1.33). Loading a won combat room re-offers its rewards, and the merged reward offer waited for the player to finish the rewards screen, so the load never returned and never faded back in. The offer no longer waits, as in vanilla. Also: a failed quick restart now returns to the main menu with an error popup instead of staying black, and the reward-merge state is reset on run cleanup (a stale flag could silently disable gold/potion/relic mirroring for the rest of the session).
+- Ghost hands card nodes restore their mouse/focus settings before returning to the node pool, so a recycled node can't reach the real hand unclickable.
 - Ghost hands no longer renders "Broken Card" placeholders (`DeprecatedCard`) from a backgrounded character's hand; when placeholders are present, a diagnostic is logged (they indicate the hand itself holds unresolved cards — root cause still under investigation, plus a play-queue diagnostic that logs the exact unresolved combat-card index).
 - Ghost hands card nodes now clear their model before returning to the game's node pool, preventing stale visuals on recycled cards and a model-subscription leak.
 

@@ -1,6 +1,6 @@
 # Known Issues & Requests
 
-Status as of 2026-08-31 (post-v1.32, unreleased work in the repo). The four issues
+Status as of 2026-09-21 (post-v1.33, unreleased work in the repo; playtest script: `docs/test-plan-v1.34.md`). The four issues
 carried over from the original author's notes were re-audited against the current
 code; two were already resolved by earlier redesigns.
 
@@ -35,6 +35,20 @@ players (`CombatTurnState.PlayersTakingExtraTurn`) if it recurs.
 ### D. Keyboard controls one character, gamepad the other (Workshop, 2026-08-25)
 Large: needs per-device input routing to different characters. The mod already has a
 gamepad axis router; not started.
+
+## Fixed in repo, unreleased (needs playtest: `docs/test-plan-v1.34.md`)
+
+### ~~E. Cards disappear from hand after switching in combat~~ (Workshop, 2026-09-06, Vanrutodevo)
+Hand rebuild leaked/duplicated card nodes; pile-screen workaround flushed the node pool. Fixed in
+LocalMultiControlRuntime (in-flight switch guard, no double nodes, old nodes recycled) and
+NPlayerHandAddGuardPatch. Test plan §1.
+
+### ~~F. Restart Room on the card-selection screen → black screen~~ (Workshop, 2026-09-03)
+Merged reward offer awaited the rewards screen inside NGame.LoadRun, so FadeIn never ran
+(v1.33 regression). Fixed in CombatRoomOfferRewardsPatch + LocalQuickRestartLoader. Test plan §3.
+
+### ~~G. Osty HP visible for every Necrobinder~~ (Workshop request, 2026-09-06)
+Party status now also shows backgrounded characters' pets. Test plan §2.
 
 ## Resolved by re-audit (needs playtest confirmation only)
 
