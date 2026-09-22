@@ -118,7 +118,9 @@ internal sealed partial class LocalPartyStatusNode : Node2D
             return;
         }
 
-        if (!stateDisplay.Visible)
+        // Remote bars start hidden via HideImmediately, which only zeroes the alpha and leaves Visible = true,
+        // so a transparent bar counts as hidden too.
+        if (!stateDisplay.Visible || stateDisplay.Modulate.A < 0.05f)
         {
             stateDisplay.ZIndex = 1;
             stateDisplay.AnimateIn(HealthBarAnimMode.FromHidden);
