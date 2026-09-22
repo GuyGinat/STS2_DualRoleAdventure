@@ -1035,12 +1035,17 @@ internal static class LocalMultiControlRuntime
     private static readonly FieldInfo? HoldersAwaitingQueueField = AccessTools.Field(typeof(NPlayerHand), "_holdersAwaitingQueue");
     private static readonly FieldInfo? PlayQueueItemsField = AccessTools.Field(typeof(NCardPlayQueue), "_playQueue");
     private const long CardsInFlightFailSafeMs = 4000L;
+    private const long CardsInFlightRetryGapMs = 2500L;
     private static long _cardsInFlightSinceMs = -1L;
+    private static long _cardsInFlightLastCheckMs = -1L;
 
     /// <summary>
     /// True while a played card has not finished resolving: released but not yet queued, waiting in the
     /// play queue, or on screen in the play container. Fail-safe: if the same condition persists for
     /// several seconds (e.g. a leaked node), switching is allowed again so the player never gets stuck.
+    /// The fail-safe only counts a continuous run of blocked attempts: a check more than
+    /// CardsInFlightRetryGapMs after the previous one starts a new window (otherwise a stale window from an
+    /// earlier card let a later mid-play switch straight through).
     /// </summary>
     private static bool AreCardsInFlight(NCombatUi combatUi, out string reason)
     {
@@ -1065,7 +1070,9 @@ internal static class LocalMultiControlRuntime
         }
 
         long nowMs = (long)Time.GetTicksMsec();
-        if (_cardsInFlightSinceMs < 0)
+        bool continuesWindow = _cardsInFlightLastCheckMs >= 0 && nowMs - _cardsInFlightLastCheckMs <= CardsInFlightRetryGapMs;
+        _cardsInFlightLastCheckMs = nowMs;
+        if (_cardsInFlightSinceMs < 0 || !continuesWindow)
         {
             _cardsInFlightSinceMs = nowMs;
         }
