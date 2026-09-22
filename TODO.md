@@ -19,6 +19,10 @@ Static trace of the whole pipeline finds every known hole already patched:
 - `PlayerChoiceSynchronizer.SyncLocalChoice` → sender/context switched to the choosing player (PlayerChoiceContextPatch)
 - `GameActionPlayerChoiceContext/HookPlayerChoiceContext.SignalPlayerChoiceEnded` → resume forced unconditionally
 - Host-side `RequestResumeActionAfterPlayerChoice` → resumes with no owner validation
+**Reproduced 2026-09-21** (maintainer playtest): Droplet used by slot 2 on slot 1 reserves a choice id for
+the target, then the action finishes immediately — no pause, no pick screen, no error. The game's
+TaskHelper.RunSafely drops OperationCanceledException silently; potion diagnostics
+(PotionOnUseDiagnosticsPatch, watchdog) now log how OnUse ended, with the stack. Next run pins it.
 So the failure is somewhere runtime-only; UsePotionActionWatchdogPatch should log
 "药水动作等待选择超过2000ms" if the action stalls. Need the reporter's log. Also verify
 where the selected card lands (it goes to the TARGET's hand, which is backgrounded —
@@ -29,6 +33,12 @@ Reporter: LH. After Torch Head died, one turn the Heir (many powers active) drew
 hand held a single Spectral colorless. Unclear if mod-related (turn mirroring) or a game
 quirk. Needs repro/log; check CombatManagerReadyEnemyTurnPatch interplay with extra-turn
 players (`CombatTurnState.PlayersTakingExtraTurn`) if it recurs.
+
+### H. Top-bar gold count-down animation lost (maintainer playtest, 2026-09-21)
+Diagnosed, not fixed: every switch calls `NTopBarGold.Initialize(player)` (LocalMultiControlRuntime
+RefreshTopBarForControlledPlayer), which adds another `GoldChanged` subscription and never removes the
+old ones. Mirrored gold changes then fire the label once per subscription; the 2nd+ call computes a
+delta of 0, zeroing `_additionalGold` and ending the running count animation.
 
 ## Feature requests
 
