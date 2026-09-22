@@ -489,6 +489,7 @@ internal sealed partial class LocalGhostHandsOverlay : Control
             OriginalInteraction.AddOrUpdate(cardNode, DisableInteractionRecursively(cardNode, new List<(Control, MouseFilterEnum, FocusModeEnum)>()));
             cardNode.Scale = new Vector2(LocalGhostHandsRuntime.GhostScale, LocalGhostHandsRuntime.GhostScale);
             row.Container.AddChild(cardNode);
+            RefreshCardText(cardNode);
             row.CardNodes.Add(cardNode);
         }
     }
@@ -534,6 +535,38 @@ internal sealed partial class LocalGhostHandsOverlay : Control
     }
 
     private static readonly ConditionalWeakTable<NCard, List<(Control, MouseFilterEnum, FocusModeEnum)>> OriginalInteraction = new();
+
+    /// <summary>
+    /// Assigning NCard.Model only reloads the art/frame; title, description and cost are written by
+    /// UpdateVisuals, which the game's own holders call (NHandCardHolder, NCardGrid). Without it a pooled
+    /// node keeps the previous card's text, and a freshly instantiated one shows the scene placeholder
+    /// ("Broken Card" / "If you can read this, there is a bug") — the long-standing ghost "Broken Card" bug.
+    /// </summary>
+    private static void RefreshCardText(NCard cardNode)
+    {
+        if (cardNode.IsNodeReady())
+        {
+            UpdateCardText(cardNode);
+            return;
+        }
+
+        cardNode.Ready += () => UpdateCardText(cardNode);
+    }
+
+    private static void UpdateCardText(NCard cardNode)
+    {
+        try
+        {
+            if (GodotObject.IsInstanceValid(cardNode) && cardNode.Model != null)
+            {
+                cardNode.UpdateVisuals(PileType.Hand, CardPreviewMode.Normal);
+            }
+        }
+        catch (Exception exception)
+        {
+            LocalMultiControlLogger.Warn($"Ghost hands: failed to update card text: {exception.Message}");
+        }
+    }
 
     private static void ReleaseCardNode(NCard cardNode)
     {
