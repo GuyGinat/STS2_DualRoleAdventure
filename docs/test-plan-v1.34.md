@@ -97,11 +97,14 @@ write a synthetic map entry. Run `travel` to walk to any combat node on the map.
 3. Same as step 1, but **Save & Quit**, then **Continue** from the main menu.
 4. After each reload, finish the rewards and continue to the next room: the run must progress
    normally.
-5. **Mirroring still works after a restart:** control character 2 and run `gold 50`. Every
+5. **Gold animation:** control character 1 and run `gold 300`, then switch characters a few times and
+   run `gold 300` again. The top-bar counter should tick up each time, not jump. Buy something at a
+   shop and check that it ticks down too.
+6. **Mirroring still works after a restart:** control character 2 and run `gold 50`. Every
    character's gold should rise, including in the top-right panels. Do the same with
    `potion <any ID>` and `relic <any ID>`. Before this fix a stuck reward flag could silently
    turn this copying off.
-6. **Rewards per character are still separate:** on a rewards screen, each character's rewards
+7. **Rewards per character are still separate:** on a rewards screen, each character's rewards
    carry their own label, and claiming gold for one does not copy it to the others.
 
 ## 4. Silken Tress (Glam on the first reward)

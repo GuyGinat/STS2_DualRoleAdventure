@@ -34,11 +34,12 @@ hand held a single Spectral colorless. Unclear if mod-related (turn mirroring) o
 quirk. Needs repro/log; check CombatManagerReadyEnemyTurnPatch interplay with extra-turn
 players (`CombatTurnState.PlayersTakingExtraTurn`) if it recurs.
 
-### H. Top-bar gold count-down animation lost (maintainer playtest, 2026-09-21)
-Diagnosed, not fixed: every switch calls `NTopBarGold.Initialize(player)` (LocalMultiControlRuntime
+### ~~H. Top-bar gold count-down animation lost~~ (maintainer playtest, 2026-09-21; FIXED in repo, unreleased)
+Every switch called `NTopBarGold.Initialize(player)` (LocalMultiControlRuntime
 RefreshTopBarForControlledPlayer), which adds another `GoldChanged` subscription and never removes the
 old ones. Mirrored gold changes then fire the label once per subscription; the 2nd+ call computes a
-delta of 0, zeroing `_additionalGold` and ending the running count animation.
+delta of 0, zeroing `_additionalGold` and ending the running count animation. Fixed by
+LocalTopBarRebindHygiene (detaches stale gold/HP handlers from every player before re-binding).
 
 ## Feature requests
 
