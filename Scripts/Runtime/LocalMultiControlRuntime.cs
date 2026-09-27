@@ -1299,6 +1299,9 @@ internal static class LocalMultiControlRuntime
         try
         {
             RefreshTopBarDeck(topBar.Deck, player);
+            // Vanilla Initialize only subscribes; without this every switch stacked another gold/HP
+            // handler, which broke the gold count-down animation (TODO.md §H).
+            LocalTopBarRebindHygiene.DetachTopBarHandlers(topBar, runState);
             topBar.Gold.Initialize(player);
             topBar.Hp.Initialize(player);
             foreach (Node child in topBar.Portrait.GetChildren())
