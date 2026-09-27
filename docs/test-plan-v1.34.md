@@ -6,7 +6,7 @@ takes about 30–40 minutes.
 
 ## 0. Setup (once)
 
-- **Build:** the log must show `Revival v1.33+dev loaded (... marker=2026-09-21-dev)`. The dev DLL
+- **Build:** the log must show `Revival v1.33+dev loaded (... marker=2026-09-27-dev)`. The dev DLL
   has been copied over both the `mods/DualRoleAdventure/` folder and the Workshop folder
   (`workshop/content/2868840/3772900244`). Steam puts the v1.33 Workshop copy back when it
   re-validates, so check the marker whenever something looks unfixed.
