@@ -4,6 +4,8 @@ Notable versions and key changes of `LocalMultiControl` / `DualRoleAdventure`. E
 
 ## [Unreleased]
 
+## [v1.34] - 2026-11-26
+
 ### Added
 - Always-visible HP/block bars for backgrounded characters in combat (previously their state display only appeared while hovered, so their block was usually invisible). Settings key `alwaysShowPartyStatus`, default on.
 - Backgrounded characters' pets (each Necrobinder's Osty) keep their HP bars visible too, so every Osty's HP is readable without hovering (Workshop request, 2026-09-06). Same `alwaysShowPartyStatus` key.
@@ -33,6 +35,10 @@ Notable versions and key changes of `LocalMultiControl` / `DualRoleAdventure`. E
 - Ghost hands card nodes restore their mouse/focus settings before returning to the node pool, so a recycled node can't reach the real hand unclickable.
 - Ghost hands no longer renders "Broken Card" placeholders (`DeprecatedCard`) from a backgrounded character's hand; when placeholders are present, a diagnostic is logged (they indicate the hand itself holds unresolved cards — root cause still under investigation, plus a play-queue diagnostic that logs the exact unresolved combat-card index).
 - Ghost hands card nodes now clear their model before returning to the game's node pool, preventing stale visuals on recycled cards and a model-subscription leak.
+
+### Notes
+- Playtested in-game on v0.114.0 (2026-11-26): Host menu entry, combat switching, Gambling Chip / Toasty Mittens on a background character, rewards, shop (per-character stock), treasure, cross-character selection potions (Droplet of Precognition, Liquid Memories) and rest site.
+- Not yet tested: Blitz mode with several local characters (the Local Multi-Control entry starts Custom runs).
 
 ## [v1.33] - 2026-09-01
 
