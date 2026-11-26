@@ -35,12 +35,9 @@ internal static class SynchronizationOwnershipLogPatch
         LogOwnership(__instance, "奖励-拿金币");
     }
 
-    [HarmonyPostfix]
-    [HarmonyPatch(typeof(OneOffSynchronizer), nameof(OneOffSynchronizer.DoLocalMerchantCardRemoval))]
-    private static void PostfixMerchantRemoval(OneOffSynchronizer __instance)
-    {
-        LogOwnership(__instance, "商店-删牌");
-    }
+    // v0.114.0 removed OneOffSynchronizer.DoLocalMerchantCardRemoval: shop card removal is now
+    // MerchantCardRemovalEntry.DoCardRemoval, run per player with no synchronizer, so there is
+    // no ownership to log.
 
     private static void LogOwnership(object synchronizer, string operation)
     {

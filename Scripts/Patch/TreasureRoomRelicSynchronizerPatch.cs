@@ -66,7 +66,7 @@ internal static class TreasureRoomRelicSynchronizerPatch
             List<TreasureRoomRelicSynchronizer.PlayerVote>? votes =
                 AccessTools.Field(typeof(TreasureRoomRelicSynchronizer), "_votes")?.GetValue(__instance)
                     as List<TreasureRoomRelicSynchronizer.PlayerVote>;
-            IPlayerCollection? players = AccessTools.Field(typeof(TreasureRoomRelicSynchronizer), "_playerCollection")?.GetValue(__instance) as IPlayerCollection;
+            IPlayerCollection? players = GetPlayerCollection(__instance) as IPlayerCollection;
             IReadOnlyList<RelicModel>? currentRelics = __instance.CurrentRelics;
             if (votes == null || players == null || currentRelics == null || currentRelics.Count == 0)
             {
@@ -90,7 +90,7 @@ internal static class TreasureRoomRelicSynchronizerPatch
             InvokeVotesChanged(__instance);
 
             RelicModel selectedRelic = currentRelics[selectedIndex];
-            List<RelicPickingResult> results = BuildOverflowResults(plan, player, selectedRelic);
+            List<RelicPickingResult> results = BuildOverflowResults(plan, player, selectedRelic, selectedIndex);
 
             InvokeRelicsAwarded(__instance, results);
             AccessTools.Method(typeof(TreasureRoomRelicSynchronizer), "EndRelicVoting")?.Invoke(__instance, null);
@@ -108,7 +108,15 @@ internal static class TreasureRoomRelicSynchronizerPatch
         }
     }
 
-    private static List<RelicPickingResult> BuildOverflowResults(OverflowCopyPlan plan, Player sourcePlayer, RelicModel selectedRelic)
+    // v0.114.0 replaced the _playerCollection field with _runState (IRunState is an IPlayerCollection).
+    internal static IPlayerCollection? GetPlayerCollection(TreasureRoomRelicSynchronizer synchronizer)
+    {
+        return (AccessTools.Field(typeof(TreasureRoomRelicSynchronizer), "_runState")?.GetValue(synchronizer)
+                ?? AccessTools.Field(typeof(TreasureRoomRelicSynchronizer), "_playerCollection")?.GetValue(synchronizer))
+            as IPlayerCollection;
+    }
+
+    private static List<RelicPickingResult> BuildOverflowResults(OverflowCopyPlan plan, Player sourcePlayer, RelicModel selectedRelic, int selectedIndex)
     {
         List<Player> orderedPlayers = new();
         HashSet<ulong> seenPlayerIds = new();
@@ -135,6 +143,7 @@ internal static class TreasureRoomRelicSynchronizerPatch
             {
                 type = RelicPickingResultType.OnlyOnePlayerVoted,
                 relic = selectedRelic,
+                relicIndex = selectedIndex, // required since v0.114.0
                 player = participant
             });
         }
@@ -177,7 +186,7 @@ internal static class TreasureRoomRelicSynchronizerPatch
             List<TreasureRoomRelicSynchronizer.PlayerVote>? votes =
                 AccessTools.Field(typeof(TreasureRoomRelicSynchronizer), "_votes")?.GetValue(synchronizer)
                     as List<TreasureRoomRelicSynchronizer.PlayerVote>;
-            IPlayerCollection? players = AccessTools.Field(typeof(TreasureRoomRelicSynchronizer), "_playerCollection")?.GetValue(synchronizer) as IPlayerCollection;
+            IPlayerCollection? players = GetPlayerCollection(synchronizer) as IPlayerCollection;
             if (votes == null || players == null)
             {
                 return false;
@@ -251,7 +260,7 @@ internal static class TreasureRoomRelicSynchronizerBeginPatch
             List<TreasureRoomRelicSynchronizer.PlayerVote>? votes =
                 AccessTools.Field(typeof(TreasureRoomRelicSynchronizer), "_votes")?.GetValue(__instance)
                     as List<TreasureRoomRelicSynchronizer.PlayerVote>;
-            IReadOnlyList<Player>? players = AccessTools.Field(typeof(TreasureRoomRelicSynchronizer), "_playerCollection")?.GetValue(__instance) is IPlayerCollection playerCollection
+            IReadOnlyList<Player>? players = TreasureRoomRelicSynchronizerPatch.GetPlayerCollection(__instance) is IPlayerCollection playerCollection
                 ? playerCollection.Players
                 : null;
             IReadOnlyList<RelicModel>? currentRelics = __instance.CurrentRelics;

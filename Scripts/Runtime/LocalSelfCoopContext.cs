@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Multiplayer;
 using MegaCrit.Sts2.Core.Helpers;
@@ -23,6 +24,8 @@ internal static class LocalSelfCoopContext
     private const int MinLocalPlayerCount = 2;
     private const int MaxLocalPlayerCount = 12;
     private const int MaxLocalAscensionLevel = 10;
+    // v0.114.0 Blitz mode keeps a separate ascension track (max 5).
+    private const int MaxLocalBlitzAscensionLevel = 5;
 
     private static readonly List<ulong> _localPlayerIds = new() { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 };
     private static readonly HashSet<ulong> _wakuuPlayerIds = new();
@@ -444,7 +447,7 @@ internal static class LocalSelfCoopContext
             }
 
             NetService.SetCurrentSenderId(playerId);
-            _ = lobby.AddLocalHostPlayerInternal(serializableUnlockState, maxAscension);
+            _ = lobby.AddLocalHostPlayerInternal(serializableUnlockState, maxAscension, MaxLocalBlitzAscensionLevel);
         }
 
         List<ulong> removablePlayerIds = _localPlayerIds
@@ -486,7 +489,7 @@ internal static class LocalSelfCoopContext
 
             lobbyPlayer.isReady = true;
             lobby.Players[playerIndex] = lobbyPlayer;
-            screen.PlayerChanged(lobbyPlayer, false);
+            screen.PlayerChanged(lobbyPlayer);
         }
 
         EnsureLobbyEditingPlayerIsValid();
@@ -507,27 +510,31 @@ internal static class LocalSelfCoopContext
         for (int i = 0; i < lobby.Players.Count; i++)
         {
             StartRunLobbyPlayer player = lobby.Players[i];
-            if (player.maxMultiplayerAscensionUnlocked >= MaxLocalAscensionLevel)
+            // v0.114.0 split maxMultiplayerAscensionUnlocked into standard and Blitz tracks.
+            if (player.maxStandardAscension >= MaxLocalAscensionLevel
+                && player.maxBlitzAscension >= MaxLocalBlitzAscensionLevel)
             {
                 continue;
             }
 
-            player.maxMultiplayerAscensionUnlocked = MaxLocalAscensionLevel;
+            player.maxStandardAscension = Math.Max(player.maxStandardAscension, MaxLocalAscensionLevel);
+            player.maxBlitzAscension = Math.Max(player.maxBlitzAscension, MaxLocalBlitzAscensionLevel);
             lobby.Players[i] = player;
-            lobby.LobbyListener.PlayerChanged(player, false);
+            lobby.LobbyListener.PlayerChanged(player);
             changed = true;
         }
 
+        int modeMaxAscension = lobby.GameMode == GameMode.Blitz ? MaxLocalBlitzAscensionLevel : MaxLocalAscensionLevel;
         int currentMaxAscension = lobby.MaxAscension;
-        if (currentMaxAscension < MaxLocalAscensionLevel)
+        if (currentMaxAscension < modeMaxAscension)
         {
             AccessTools.Field(typeof(StartRunLobby), "<MaxAscension>k__BackingField")
-                ?.SetValue(lobby, MaxLocalAscensionLevel);
+                ?.SetValue(lobby, modeMaxAscension);
             lobby.LobbyListener.MaxAscensionChanged();
             changed = true;
         }
 
-        int clampedAscension = Math.Clamp(lobby.Ascension, 0, MaxLocalAscensionLevel);
+        int clampedAscension = Math.Clamp(lobby.Ascension, 0, modeMaxAscension);
         if (lobby.Ascension != clampedAscension)
         {
             lobby.SyncAscensionChange(clampedAscension);

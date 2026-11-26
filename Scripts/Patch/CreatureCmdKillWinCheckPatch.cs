@@ -6,10 +6,13 @@ using LocalMultiControl.Scripts.Runtime;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Models;
 
 namespace LocalMultiControl.Scripts.Patch;
 
-[HarmonyPatch(typeof(CreatureCmd), nameof(CreatureCmd.Kill), new[] { typeof(IReadOnlyCollection<Creature>), typeof(bool) })]
+// v0.114.0 added a cardSource parameter; every other Kill overload now funnels into this one,
+// and some callers call it directly, so the old (creatures, force) overload would miss kills.
+[HarmonyPatch(typeof(CreatureCmd), nameof(CreatureCmd.Kill), new[] { typeof(IReadOnlyCollection<Creature>), typeof(CardModel), typeof(bool) })]
 internal static class CreatureCmdKillWinCheckPatch
 {
     [HarmonyPostfix]

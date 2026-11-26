@@ -26,9 +26,10 @@ namespace LocalMultiControl.Scripts.Patch;
 internal static class NMultiplayerHostSubmenuCustomRunPatch
 {
     [HarmonyPrefix]
-    private static bool Prefix(NMultiplayerHostSubmenu __instance, GameMode gameMode)
+    private static bool Prefix(NMultiplayerHostSubmenu __instance, GameMode gameMode, bool isCustom)
     {
-        if (gameMode != GameMode.Custom)
+        // v0.114.0: GameMode.Custom was replaced by an isCustom flag (custom runs can now be Standard/Blitz/Dread).
+        if (!isCustom)
         {
             return true;
         }
@@ -63,6 +64,7 @@ internal static class NMultiplayerHostSubmenuCustomRunPatch
 internal static class NCustomRunScreenLocalPlayersPatch
 {
     private const int MaxLocalAscensionLevel = 10;
+    private const int MaxLocalBlitzAscensionLevel = 5;
     private static bool _isReconciling;
 
     [HarmonyPostfix]
@@ -122,7 +124,7 @@ internal static class NCustomRunScreenLocalPlayersPatch
                 }
 
                 loopbackService.SetCurrentSenderId(playerId);
-                _ = lobby.AddLocalHostPlayerInternal(serializableUnlockState, MaxLocalAscensionLevel);
+                _ = lobby.AddLocalHostPlayerInternal(serializableUnlockState, MaxLocalAscensionLevel, MaxLocalBlitzAscensionLevel);
                 added++;
             }
 
@@ -156,7 +158,7 @@ internal static class NCustomRunScreenLocalPlayersPatch
 
                 player.isReady = true;
                 lobby.Players[i] = player;
-                screen.PlayerChanged(player, false);
+                screen.PlayerChanged(player);
                 readyChanged = true;
             }
 

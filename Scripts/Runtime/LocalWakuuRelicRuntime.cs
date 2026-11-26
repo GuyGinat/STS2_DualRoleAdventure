@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using LocalMultiControl.Scripts.Models.Relics;
+using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Context;
@@ -22,6 +23,7 @@ using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Nodes.Vfx;
 using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.TestSupport;
 using Godot;
 
 namespace LocalMultiControl.Scripts.Runtime;
@@ -34,8 +36,10 @@ internal static class LocalWakuuRelicRuntime
     private static readonly Dictionary<string, long> _watchdogLastRunAt = new();
     private static readonly HashSet<string> _watchdogInFlight = new();
     private static readonly SemaphoreSlim SelectorScopeGate = new(1, 1);
-    private static readonly FieldInfo? SelectorStackField =
-        typeof(CardSelectCmd).GetField("_selectorStack", BindingFlags.NonPublic | BindingFlags.Static);
+    // v0.114.0 moved the static CardSelectCmd._selectorStack into RunManager.CardSelectorStack,
+    // which keeps one stack per player slot (_selectorStacks).
+    private static readonly FieldInfo? SelectorStacksField =
+        typeof(CardSelectorStack).GetField("_selectorStacks", BindingFlags.NonPublic | BindingFlags.Instance);
     private static int _selectorScopeInFlight;
 
     public readonly struct SelectorStackSnapshot
@@ -105,7 +109,7 @@ internal static class LocalWakuuRelicRuntime
             $"瓦库选择器闸门已进入: player={player.NetId}, round={combatState.RoundNumber}, waitMs={gateWaitMs}, inFlight={inFlight}, selectorStackCount={gateEnterSnapshot.Count}, selectorStackTop={gateEnterSnapshot.TopType}");
         try
         {
-            using (CardSelectCmd.PushSelector(new VakuuCardSelector()))
+            using (RunManager.Instance.CardSelectorStack.PushSelector(player, new VakuuCardSelector()))
             {
                 SelectorStackSnapshot pushSnapshot = SnapshotSelectorStack();
                 LocalMultiControlLogger.Info(
@@ -349,58 +353,57 @@ internal static class LocalWakuuRelicRuntime
         }
     }
 
+    private static List<Stack<ICardSelector>> GetSelectorStacks()
+    {
+        CardSelectorStack? selectorStack = RunManager.Instance?.CardSelectorStack;
+        if (selectorStack == null)
+        {
+            return new List<Stack<ICardSelector>>();
+        }
+
+        return SelectorStacksField?.GetValue(selectorStack) as List<Stack<ICardSelector>>
+               ?? new List<Stack<ICardSelector>>();
+    }
+
+    // Aggregates every player's selector stack (v0.114.0+); TopType is the top of the first non-empty stack.
     public static SelectorStackSnapshot SnapshotSelectorStack()
     {
-        object? rawStack = SelectorStackField?.GetValue(null);
-        if (rawStack == null)
+        List<Stack<ICardSelector>> stacks = GetSelectorStacks();
+        int count = 0;
+        string topType = "none";
+        bool allVakuuSelectors = true;
+        foreach (Stack<ICardSelector> stack in stacks)
         {
-            return new SelectorStackSnapshot(0, "null", allVakuuSelectors: false);
-        }
-
-        Type stackType = rawStack.GetType();
-        int count = (int?)stackType.GetProperty("Count")?.GetValue(rawStack) ?? 0;
-        object? top = count > 0 ? stackType.GetMethod("Peek")?.Invoke(rawStack, null) : null;
-        string topType = top?.GetType().Name ?? "none";
-
-        bool allVakuuSelectors = count > 0;
-        if (rawStack is IEnumerable enumerable)
-        {
-            foreach (object? selector in enumerable)
+            if (stack.Count == 0)
             {
-                if (selector is not VakuuCardSelector)
-                {
-                    allVakuuSelectors = false;
-                    break;
-                }
+                continue;
+            }
+
+            if (count == 0)
+            {
+                topType = stack.Peek().GetType().Name;
+            }
+
+            count += stack.Count;
+            if (stack.Any((selector) => selector is not VakuuCardSelector))
+            {
+                allVakuuSelectors = false;
             }
         }
-        else
-        {
-            allVakuuSelectors = false;
-        }
 
-        return new SelectorStackSnapshot(count, topType, allVakuuSelectors);
+        return new SelectorStackSnapshot(count, topType, allVakuuSelectors && count > 0);
     }
 
     private static bool TryClearSelectorStack(out int clearedCount)
     {
         clearedCount = 0;
-        object? rawStack = SelectorStackField?.GetValue(null);
-        if (rawStack == null)
+        foreach (Stack<ICardSelector> stack in GetSelectorStacks())
         {
-            return false;
+            clearedCount += stack.Count;
+            stack.Clear();
         }
 
-        Type stackType = rawStack.GetType();
-        int count = (int?)stackType.GetProperty("Count")?.GetValue(rawStack) ?? 0;
-        if (count <= 0)
-        {
-            return false;
-        }
-
-        stackType.GetMethod("Clear")?.Invoke(rawStack, null);
-        clearedCount = count;
-        return true;
+        return clearedCount > 0;
     }
 
     private static Creature? ResolveTarget(CardModel card, ICombatState combatState, Player owner)

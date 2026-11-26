@@ -195,9 +195,10 @@ internal sealed class LocalLoopbackHostGameService : INetHostGameService
         return "local-self-coop";
     }
 
-    public void DisconnectClient(ulong peerId, NetError reason, bool now = false)
+    // v0.114.0 added the debugReason parameter.
+    public void DisconnectClient(ulong peerId, NetError reason, bool now = false, string? debugReason = null)
     {
-        LocalMultiControlLogger.Warn($"本地回环请求断开客户端被忽略: peer={peerId}, reason={reason}, now={now}");
+        LocalMultiControlLogger.Warn($"本地回环请求断开客户端被忽略: peer={peerId}, reason={reason}, now={now}, debug={debugReason ?? "none"}");
         ClientDisconnected?.Invoke(peerId, new NetErrorInfo(reason, selfInitiated: true));
     }
 
