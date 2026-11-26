@@ -1,6 +1,6 @@
 # Known Issues & Requests
 
-Status as of 2026-11-25 (post-v1.33; unreleased work adapted to game v0.114.0; playtest script: `docs/test-plan-v1.34.md`). The four issues
+Status as of 2026-11-26 (post-v1.33; unreleased work adapted to game v0.114.0 and smoke-tested on it 2026-11-26: Host card, combat, turn-start relic picks, rewards, shop, treasure, cross-character selection potions, rest site; full script: `docs/test-plan-v1.34.md`). The four issues
 carried over from the original author's notes were re-audited against the current
 code; two were already resolved by earlier redesigns.
 
@@ -14,6 +14,7 @@ Ask for `%APPDATA%/SlayTheSpire2/logs/godot.log` and whether it happens at every
 ### B. Selection-type potions used cross-character do nothing (Workshop, 2026-08-29, v0.111)
 Reporter: LH. Slot 2 uses a choose-a-card potion (e.g. Droplet of Precognition / Liquid
 Memories, `TargetType.AnyPlayer`) on slot 1 → no effect; on self it works.
+**2026-11-26:** both potions worked cross-character in the v0.114 smoke test (P2 → P1). Close if no new report after v1.34.
 Static trace of the whole pipeline finds every known hole already patched:
 - `CardSelectCmd.ShouldSelectLocalCard` → forced local for all local characters (CardSelectCmdPatch)
 - `PlayerChoiceSynchronizer.SyncLocalChoice` → sender/context switched to the choosing player (PlayerChoiceContextPatch)
@@ -52,10 +53,17 @@ events; Crystal Sphere rewards go through OneOffSynchronizer.DoLocalCrystalSpher
 Same family as B. Repro from the report: use the potion on another character, then switch to that character
 before it lands, and it works.
 
-### ~~K. Gambling Chip / Toasty Mittens only work for the controlled character~~ (Workshop, 2026-11-02; FIXED in repo, unreleased)
-Start-of-turn hand selection opened on the controlled character's hand. CardSelectForegroundSwitchPatch now
-switches immediately for hand selections, including outside PlayPhase. Needs playtest: give P3 Gambling Chip
-(console `relic add GamblingChip` while controlling P3), start a combat on P1.
+### ~~K. Gambling Chip / Toasty Mittens only work for the controlled character~~ (Workshop, 2026-11-02; FIXED and playtested 2026-11-26, unreleased)
+Two causes. Start-of-turn hand selection opened on the controlled character's hand; and on v0.114 a background
+character's turn-start choice was never queued (HookPlayerChoiceContext treated it as a remote player's).
+HookPlayerChoiceContextBegunPatch (PlayerChoiceContextPatch.cs) marks local choosers as local and switches to them
+when their choice starts. Verified: Gambling Chip on P1 + Toasty Mittens on P2 both prompt on the right hand.
+
+### M. Log error after taking merged rewards (maintainer playtest, 2026-11-26, v0.114)
+`All rewards have been taken, but the rewards set is not complete on the backend!` from
+`NRewardsScreen.UpdateScreenState`, reached via `NRewardButtonMergedRewardSelectPatch.SelectMergedRewardAsync`.
+The screen's own rewards set is not marked complete in `RewardsSetSynchronizer` when rewards are taken through the
+merged (all-characters) screen. No visible effect in the playtest; watch Restart Room / Continue on a rewards screen.
 
 ## Feature requests
 
