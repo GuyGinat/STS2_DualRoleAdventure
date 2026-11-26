@@ -1,6 +1,6 @@
 # Known Issues & Requests
 
-Status as of 2026-11-26 (post-v1.33; unreleased work adapted to game v0.114.0 and smoke-tested on it 2026-11-26: Host card, combat, turn-start relic picks, rewards, shop, treasure, cross-character selection potions, rest site; full script: `docs/test-plan-v1.34.md`). The four issues
+Status as of 2026-11-26 (v1.34 released for game v0.114.0, smoke-tested 2026-11-26: Host card, combat, turn-start relic picks, rewards, shop, treasure, cross-character selection potions, rest site; full script: `docs/test-plan-v1.34.md`). The four issues
 carried over from the original author's notes were re-audited against the current
 code; two were already resolved by earlier redesigns.
 
@@ -35,7 +35,7 @@ hand held a single Spectral colorless. Unclear if mod-related (turn mirroring) o
 quirk. Needs repro/log; check CombatManagerReadyEnemyTurnPatch interplay with extra-turn
 players (`CombatTurnState.PlayersTakingExtraTurn`) if it recurs.
 
-### ~~H. Top-bar gold count-down animation lost~~ (maintainer playtest, 2026-09-21; FIXED in repo, unreleased)
+### ~~H. Top-bar gold count-down animation lost~~ (maintainer playtest, 2026-09-21; FIXED in v1.34)
 Every switch called `NTopBarGold.Initialize(player)` (LocalMultiControlRuntime
 RefreshTopBarForControlledPlayer), which adds another `GoldChanged` subscription and never removes the
 old ones. Mirrored gold changes then fire the label once per subscription; the 2nd+ call computes a
@@ -53,7 +53,7 @@ events; Crystal Sphere rewards go through OneOffSynchronizer.DoLocalCrystalSpher
 Same family as B. Repro from the report: use the potion on another character, then switch to that character
 before it lands, and it works.
 
-### ~~K. Gambling Chip / Toasty Mittens only work for the controlled character~~ (Workshop, 2026-11-02; FIXED and playtested 2026-11-26, unreleased)
+### ~~K. Gambling Chip / Toasty Mittens only work for the controlled character~~ (Workshop, 2026-11-02; FIXED in v1.34)
 Two causes. Start-of-turn hand selection opened on the controlled character's hand; and on v0.114 a background
 character's turn-start choice was never queued (HookPlayerChoiceContext treated it as a remote player's).
 HookPlayerChoiceContextBegunPatch (PlayerChoiceContextPatch.cs) marks local choosers as local and switches to them
@@ -76,7 +76,7 @@ boss's Quicksand and Infested Prism's Tainted more clearly. Osty HP part is done
 Large: needs per-device input routing to different characters. The mod already has a
 gamepad axis router; not started.
 
-## Fixed in repo, unreleased (needs playtest: `docs/test-plan-v1.34.md`)
+## Fixed in v1.34 (2026-11-26)
 
 ### ~~E. Cards disappear from hand after switching in combat~~ (Workshop, 2026-09-06, Vanrutodevo)
 Hand rebuild leaked/duplicated card nodes; pile-screen workaround flushed the node pool. Fixed in
@@ -113,6 +113,6 @@ to confirm gold deduction; if still broken, capture a log.
 Buff (self-target) potions follow the controlled character (PotionManualUseTargetPatch).
 Remaining piece is open item B above (cross-character selection potions).
 
-### ~~Issue 5: Silken Tress — Glam enchant not applied~~ (FIXED in repo, unreleased)
+### ~~Issue 5: Silken Tress — Glam enchant not applied~~ (FIXED in v1.34)
 Root cause: double reward generation. Fixed by CombatRoomOfferRewardsPatch (see CHANGELOG).
 Verify: Neow → Silken Tress → first combat reward offers Glam cards.
