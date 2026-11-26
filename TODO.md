@@ -92,7 +92,7 @@ Party status now also shows backgrounded characters' pets. Test plan §2.
 
 ## Resolved by re-audit (needs playtest confirmation only)
 
-### ~~Issue 1: Extra card group after combat~~ (IMPLEMENTED, opt-in, unreleased)
+### ~~Issue 1: Extra card group after combat~~ (IMPLEMENTED, opt-in, v1.33)
 Now generated inside CombatRoomOfferRewardsPatch for each character from the other
 characters' pools. Off by default: set `"extraCrossCharacterCardReward": true` in
 `user://dual_role_adventure_settings.json`. The original `AddExtraReward(otherPlayer, ...)`
@@ -113,6 +113,6 @@ to confirm gold deduction; if still broken, capture a log.
 Buff (self-target) potions follow the controlled character (PotionManualUseTargetPatch).
 Remaining piece is open item B above (cross-character selection potions).
 
-### ~~Issue 5: Silken Tress — Glam enchant not applied~~ (FIXED in v1.34)
+### ~~Issue 5: Silken Tress — Glam enchant not applied~~ (FIXED in v1.33)
 Root cause: double reward generation. Fixed by CombatRoomOfferRewardsPatch (see CHANGELOG).
 Verify: Neow → Silken Tress → first combat reward offers Glam cards.
