@@ -26,15 +26,11 @@ internal static class NMultiplayerHostSubmenuPatch
     {
         try
         {
-            if (__instance.GetNodeOrNull<NSubmenuButton>(LocalSelfCoopButtonName) != null)
-            {
-                LocalMultiControlLogger.Info("联机菜单入口已存在，跳过重复注入。");
-                return;
-            }
-
-            NSubmenuButton? standardButton = __instance.GetNodeOrNull<NSubmenuButton>("StandardButton");
-            NSubmenuButton? dailyButton = __instance.GetNodeOrNull<NSubmenuButton>("DailyButton");
-            NSubmenuButton? customButton = __instance.GetNodeOrNull<NSubmenuButton>("CustomRunButton");
+            // v0.114.0 moved the mode cards into %ButtonContainer (scene-unique names) to make room for
+            // Blitz and Dread; the old direct-child names are kept as a fallback.
+            NSubmenuButton? standardButton = FindButton(__instance, "StandardButton");
+            NSubmenuButton? dailyButton = FindButton(__instance, "DailyButton");
+            NSubmenuButton? customButton = FindButton(__instance, "CustomRunButton");
             if (standardButton == null)
             {
                 LocalMultiControlLogger.Warn("未找到 StandardButton，无法注入本地多角色入口。");
@@ -42,19 +38,38 @@ internal static class NMultiplayerHostSubmenuPatch
             }
 
             NSubmenuButton templateButton = customButton ?? standardButton;
+            Control container = templateButton.GetParent<Control>();
+            if (container.GetNodeOrNull<NSubmenuButton>(LocalSelfCoopButtonName) != null
+                || __instance.GetNodeOrNull<NSubmenuButton>(LocalSelfCoopButtonName) != null)
+            {
+                LocalMultiControlLogger.Info("联机菜单入口已存在，跳过重复注入。");
+                return;
+            }
+
             NSubmenuButton button = CreateStyledButton(templateButton);
             button.Name = LocalSelfCoopButtonName;
             EnsureVisualResourcesUnique(button);
             ApplyButtonText(button);
             button.Connect(NClickableControl.SignalName.Released, Callable.From<NButton>((_) => OnLocalSelfCoopPressed(__instance)));
 
-            Control container = templateButton.GetParent<Control>();
             container.AddChild(button);
+            // v0.114.0 sets card portraits at runtime (SetIcon), so a duplicate starts without one.
+            button.SetIcon("custom");
             int targetIndex = Math.Min(templateButton.GetIndex() + 1, container.GetChildCount() - 1);
             container.MoveChild(button, targetIndex);
 
-            ArrangeFourButtonsHorizontally(standardButton, dailyButton, customButton, button);
-            LocalMultiControlLogger.Info("联机菜单已注入卡片样式入口：单人多角色（四卡并列）。");
+            if (container is Container)
+            {
+                // A layout container (v0.114.0+) positions its children itself; it holds up to six cards
+                // now, so the old four-card manual layout no longer applies.
+                LocalMultiControlLogger.Info(
+                    $"Local Multi-Control card added to {container.GetType().Name} '{container.Name}' (children={container.GetChildCount()}, index={button.GetIndex()}).");
+            }
+            else
+            {
+                ArrangeFourButtonsHorizontally(standardButton, dailyButton, customButton, button);
+                LocalMultiControlLogger.Info("联机菜单已注入卡片样式入口：单人多角色（四卡并列）。");
+            }
         }
         catch (Exception exception)
         {
@@ -93,6 +108,11 @@ internal static class NMultiplayerHostSubmenuPatch
         {
             description.Text = LocalModText.LocalSelfCoopCardDescription;
         }
+    }
+
+    private static NSubmenuButton? FindButton(NMultiplayerHostSubmenu submenu, string name)
+    {
+        return submenu.GetNodeOrNull<NSubmenuButton>($"%{name}") ?? submenu.GetNodeOrNull<NSubmenuButton>(name);
     }
 
     private static void ArrangeFourButtonsHorizontally(
