@@ -1,6 +1,6 @@
 # Known Issues & Requests
 
-Status as of 2026-09-21 (post-v1.33, unreleased work in the repo; playtest script: `docs/test-plan-v1.34.md`). The four issues
+Status as of 2026-11-25 (post-v1.33; unreleased work adapted to game v0.114.0; playtest script: `docs/test-plan-v1.34.md`). The four issues
 carried over from the original author's notes were re-audited against the current
 code; two were already resolved by earlier redesigns.
 
@@ -41,7 +41,28 @@ old ones. Mirrored gold changes then fire the label once per subscription; the 2
 delta of 0, zeroing `_additionalGold` and ending the running count animation. Fixed by
 LocalTopBarRebindHygiene (detaches stale gold/HP handlers from every player before re-binding).
 
+### I. Shared-choice events: other characters miss rewards / event gets stuck (Workshop, 2026-11-02, Doggo)
+- Crystal Sphere: when one character makes a choice, the others get no chest/gold and no reveal of their own.
+- Lantern Key, Jungle Maze Adventure: the event can't proceed when two characters pick the same option.
+Suspect: the single-event-flow path (EventSynchronizerPatch forces the primary player as sender for shared
+events; Crystal Sphere rewards go through OneOffSynchronizer.DoLocalCrystalSphereRewards for one owner).
+`EventSynchronizer.ChooseOptionForEvent` changed in v0.114.0; re-check against the new code first.
+
+### J. Potions thrown at a teammate only work if you switch to them first (Workshop, 2026-11-02, Doggo)
+Same family as B. Repro from the report: use the potion on another character, then switch to that character
+before it lands, and it works.
+
+### ~~K. Gambling Chip / Toasty Mittens only work for the controlled character~~ (Workshop, 2026-11-02; FIXED in repo, unreleased)
+Start-of-turn hand selection opened on the controlled character's hand. CardSelectForegroundSwitchPatch now
+switches immediately for hand selections, including outside PlayPhase. Needs playtest: give P3 Gambling Chip
+(console `relic add GamblingChip` while controlling P3), start a combat on P1.
+
 ## Feature requests
+
+### L. Tell apart copies of the same character; readable enemy debuff counters (Workshop, 2026-11-02, Doggo)
+QOL: distinguish two copies of the same character (tint or number), and show counters like the Act 2 worm
+boss's Quicksand and Infested Prism's Tainted more clearly. Osty HP part is done (G).
+
 
 ### D. Keyboard controls one character, gamepad the other (Workshop, 2026-08-25)
 Large: needs per-device input routing to different characters. The mod already has a
