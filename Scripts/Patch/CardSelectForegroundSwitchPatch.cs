@@ -14,7 +14,7 @@ namespace LocalMultiControl.Scripts.Patch;
 
 internal static class CardSelectForegroundSwitchPatch
 {
-    private static bool TryGetRejectReason(out string reason)
+    private static bool TryGetRejectReason(out string reason, bool allowOutsidePlayPhase = false)
     {
         reason = string.Empty;
         if (!RunManager.Instance.IsInProgress || !CombatManager.Instance.IsInProgress)
@@ -50,7 +50,7 @@ internal static class CardSelectForegroundSwitchPatch
         }
 
         ActionSynchronizerCombatState syncState = RunManager.Instance.ActionQueueSynchronizer.CombatState;
-        if (syncState != ActionSynchronizerCombatState.PlayPhase)
+        if (syncState != ActionSynchronizerCombatState.PlayPhase && !allowOutsidePlayPhase)
         {
             reason = $"sync-{syncState}";
             return true;
@@ -59,7 +59,7 @@ internal static class CardSelectForegroundSwitchPatch
         return false;
     }
 
-    private static void EnsureForegroundForCombatChoice(Player player, string source)
+    private static void EnsureForegroundForCombatChoice(Player player, string source, bool immediate = false)
     {
         if (!LocalSelfCoopContext.IsEnabled || !LocalSelfCoopContext.UseSingleAdventureMode)
         {
@@ -79,7 +79,7 @@ internal static class CardSelectForegroundSwitchPatch
             return;
         }
 
-        if (TryGetRejectReason(out string reason))
+        if (TryGetRejectReason(out string reason, allowOutsidePlayPhase: immediate))
         {
             LocalMultiControlRuntime.RecordFlowBlockSignal(
                 "foreground_switch_rejected_due_to_state",
@@ -89,6 +89,19 @@ internal static class CardSelectForegroundSwitchPatch
                 round: -1);
             LocalMultiControlLogger.Info(
                 $"战斗选牌切前台已跳过: source={source}, target={player.NetId}, reason={reason}");
+            return;
+        }
+
+        if (immediate)
+        {
+            // Hand selections (Gambling Chip, Toasty Mittens, Armaments-style effects) render on the shared
+            // NPlayerHand, which only shows the controlled character's cards. They often start during turn
+            // start (AfterPlayerTurnStart, before PlayPhase), and a deferred switch arrives after the hand is
+            // already in selection mode and gets rejected, so the prompt opened on the wrong hand
+            // (Workshop report, 2026-11-02). Switch synchronously before the selection opens.
+            LocalMultiControlLogger.Info(
+                $"Hand selection for a backgrounded character; switching now: source={source}, current={currentPlayerId}, target={player.NetId}");
+            LocalMultiControlRuntime.SwitchControlledPlayerTo(player.NetId, $"combat-choice-{source}");
             return;
         }
 
@@ -124,6 +137,13 @@ internal static class CardSelectForegroundSwitchPatch
     [HarmonyPrefix]
     private static void FromHandPrefix(Player player)
     {
-        EnsureForegroundForCombatChoice(player, "FromHand");
+        EnsureForegroundForCombatChoice(player, "FromHand", immediate: true);
+    }
+
+    [HarmonyPatch(typeof(CardSelectCmd), nameof(CardSelectCmd.FromHandForUpgrade))]
+    [HarmonyPrefix]
+    private static void FromHandForUpgradePrefix(Player player)
+    {
+        EnsureForegroundForCombatChoice(player, "FromHandForUpgrade", immediate: true);
     }
 }
