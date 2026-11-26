@@ -6,6 +6,7 @@ using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Multiplayer;
 using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Runs;
@@ -135,15 +136,27 @@ internal static class CardSelectForegroundSwitchPatch
 
     [HarmonyPatch(typeof(CardSelectCmd), nameof(CardSelectCmd.FromHand))]
     [HarmonyPrefix]
-    private static void FromHandPrefix(Player player)
+    private static void FromHandPrefix(PlayerChoiceContext context, Player player)
     {
+        // Hook choices (turn-start relics) are switched by HookPlayerChoiceContextBegunPatch once their action runs;
+        // switching here, during turn setup, would steal the hand from another character's pending choice.
+        if (context is HookPlayerChoiceContext)
+        {
+            return;
+        }
+
         EnsureForegroundForCombatChoice(player, "FromHand", immediate: true);
     }
 
     [HarmonyPatch(typeof(CardSelectCmd), nameof(CardSelectCmd.FromHandForUpgrade))]
     [HarmonyPrefix]
-    private static void FromHandForUpgradePrefix(Player player)
+    private static void FromHandForUpgradePrefix(PlayerChoiceContext context, Player player)
     {
+        if (context is HookPlayerChoiceContext)
+        {
+            return;
+        }
+
         EnsureForegroundForCombatChoice(player, "FromHandForUpgrade", immediate: true);
     }
 }
